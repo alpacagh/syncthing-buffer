@@ -25,8 +25,8 @@ E0 to E3 ran on 2026-12-15 with **Syncthing v2.1.7** on Linux. Here B was an ord
 standing in for the buffer. The test data was a 300 MiB file, a small file in a subdirectory and an empty one.
 E4 ran on 2026-12-16 with stbuffer as B and Syncthing v2.2.0 on macOS.
 
-Raw output and scripts: [`results-2026-12-15`](results-2026-12-15),
-[`results-2026-12-16`](results-2026-12-16).
+E0 to E3 were done by hand. E4 is a [script](#e4-deleted-on-the-source-while-still-in-the-buffer) that can be run
+again.
 
 What was observed, through Syncthing's REST API:
 
@@ -49,7 +49,6 @@ down, then A catches up.
 
 **Result: confirmed.** A had all three files, identical to the originals, with the version and
 the author of C. C's ID doesn't appear in A's log.
-([`E0.txt`](results-2026-12-15/E0.txt))
 
 **So** the source can leave as soon as the buffer has its files.
 
@@ -68,10 +67,11 @@ its blocks. A knows the file, but its connection to C is paused.
 
 - (a) For 4 minutes A saw B's offer (33 progress messages), and reported `no connected device has
   the required version of this file`. It received 3 KB from B, all of it protocol
-  traffic. ([`E1-step6.txt`](results-2026-12-15/E1-step6.txt))
+  traffic.
 - (b) With C connected again, though limited to 8 KiB/s, A took 188 MB from B within 45 seconds.
   For this, A had to fetch blocks in order. With the default order it first asked for parts that B didn't have
-  yet. ([`E1-step7b.txt`](results-2026-12-15/E1-step7b.txt), [`E1-step8.txt`](results-2026-12-15/E1-step8.txt))
+  yet, and took nothing from B in 3 minutes. Once B had the whole file, A got the rest from it with C
+  paused, and its copy was identical.
 
 **So** the buffer has to announce each file it holds, and needs a way to take that back.
 
@@ -89,11 +89,10 @@ code in A as a full index during a connection.
 **Result: confirmed.** A logged `Peer has a new index ID`. Its files, file count and size were
 unchanged, nothing was moved to `.stversions`, and there were no delete events. B was no longer
 listed as having the file.
-([`E2-before.txt`](results-2026-12-15/E2-before.txt), [`E2-after.txt`](results-2026-12-15/E2-after.txt))
 
 **Control: what if the buffer were an ordinary node?** With B's database intact, a file was
 deleted from its disk. B's scanner announced the delete, and **A deleted its copy** (into
-`.stversions`). ([`E2c.txt`](results-2026-12-15/E2c.txt))
+`.stversions`).
 
 **So** eviction by a full index is safe, and the buffer must never build its index from
 what is on its disk.
@@ -117,7 +116,6 @@ what is on its disk.
 
 A's whole event log has no delete in it. A calls itself up to date, but B and C
 show it at 95%, with one open delete for each one ignored.
-([`ignoredelete-raw.txt`](results-2026-12-15/ignoredelete-raw.txt))
 
 **So** a sink that is to keep deleted files needs Ignore Delete, and the buffer must check each file in the sink's index,
 not its completion.
@@ -129,7 +127,13 @@ Not tested: deleting a whole directory, conflicting edits.
 **Hypothesis.** A file that the buffer holds is delivered even if the source deletes it first,
 because the buffer doesn't pass the delete on.
 
-**Experiment.** With stbuffer as B. The file is deleted on C once the buffer has it.
+**Experiment.** With stbuffer as B. The file is deleted on C once the buffer has it. The
+[script](../test/experiments/deleted-while-buffered.sh) needs the same as the [tests](build-and-deploy.md#run-the-tests)
+and takes about 3 minutes:
+
+```sh
+bash build.sh && bash test/experiments/deleted-while-buffered.sh
+```
 
 **Result: true only as long as the sink doesn't hear of the delete.**
 
@@ -140,8 +144,7 @@ because the buffer doesn't pass the delete on.
 | Sink hears of the delete while downloading the file from the buffer | delivered |
 
 In the second case the sink regards the delete as the newest version, ignores it, and doesn't want
-the older one. ([`deleted-while-buffered.txt`](results-2026-12-16/deleted-while-buffered.txt),
-[script](results-2026-12-16/deleted-while-buffered.sh))
+the older one.
 
 **So** delete on the source only when nothing is Pending or Cached. At the time of this experiment such
 files stayed in the buffer for good. Since then stbuffer recognises them, and drops or keeps them: see
