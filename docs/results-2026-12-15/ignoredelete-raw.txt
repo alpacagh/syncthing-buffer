@@ -1,0 +1,93 @@
+=== T1 delete a.txt, A<->C and A<->B (15:48:49)
+C: {"state":"idle","globalFiles":5,"localFiles":5,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":5}
+B: {"state":"idle","globalFiles":5,"localFiles":5,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":5}
+A: {"state":"idle","globalFiles":5,"localFiles":6,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":5}
+A completion C/B: {"completion":100,"needItems":0,"needDeletes":0} {"completion":100,"needItems":0,"needDeletes":0} 
+C sees A completion: {"completion":95,"needItems":0,"needDeletes":1}
+B sees A completion: {"completion":95,"needItems":0,"needDeletes":1}
+A need: []
+A folder errors: []
+A ItemFinished/ItemStarted since 85: []
+A db/file a.txt: {"global":{"deleted":true,"ver":["WZDQC5B:1797349706"]},"local":{"deleted":false,"ver":["WZDQC5B:1797349678"],"ignored":false}}
+A-data: ./a.txt ./b.txt ./c.txt ./m.txt ./r.txt ./sub/d.txt 
+=== T1 +65s after A rescan (15:49:34)
+C: {"state":"idle","globalFiles":5,"localFiles":5,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":5}
+B: {"state":"idle","globalFiles":5,"localFiles":5,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":5}
+A: {"state":"idle","globalFiles":5,"localFiles":6,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":5}
+A completion C/B: {"completion":100,"needItems":0,"needDeletes":0} {"completion":100,"needItems":0,"needDeletes":0} 
+C sees A completion: {"completion":95,"needItems":0,"needDeletes":1}
+B sees A completion: {"completion":95,"needItems":0,"needDeletes":1}
+A need: []
+A folder errors: []
+A ItemFinished/ItemStarted since 85: []
+A db/file a.txt: {"global":{"deleted":true,"ver":["WZDQC5B:1797349706"]},"local":{"deleted":false,"ver":["WZDQC5B:1797349678"],"ignored":false}}
+A-data: ./a.txt ./b.txt ./c.txt ./m.txt ./r.txt ./sub/d.txt 
+=== T2a delete b.txt, A<->C only (15:50:09)
+C: {"state":"idle","globalFiles":4,"localFiles":4,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":4}
+B: {"state":"idle","globalFiles":4,"localFiles":4,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":4}
+A: {"state":"idle","globalFiles":4,"localFiles":6,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":4}
+A completion C/B: {"completion":100,"needItems":0,"needDeletes":0} {"completion":95,"needItems":0,"needDeletes":1} 
+C sees A completion: {"completion":95,"needItems":0,"needDeletes":2}
+B sees A completion: {"completion":95,"needItems":0,"needDeletes":2}
+A need: []
+A folder errors: []
+A ItemFinished/ItemStarted since 134: []
+A db/file b.txt: {"global":{"deleted":true,"ver":["WZDQC5B:1797349789"]},"local":{"deleted":false,"ver":["WZDQC5B:1797349678"],"ignored":false}}
+A-data: ./a.txt ./b.txt ./c.txt ./m.txt ./r.txt ./sub/d.txt 
+=== T2b delete c.txt, A<->B only (15:50:43)
+C: {"state":"idle","globalFiles":3,"localFiles":3,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":3}
+B: {"state":"idle","globalFiles":3,"localFiles":3,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":3}
+A: {"state":"idle","globalFiles":3,"localFiles":6,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":3}
+A completion C/B: {"completion":95,"needItems":0,"needDeletes":1} {"completion":100,"needItems":0,"needDeletes":0} 
+C sees A completion: {"completion":95,"needItems":0,"needDeletes":3}
+B sees A completion: {"completion":95,"needItems":0,"needDeletes":3}
+A need: []
+A folder errors: []
+A ItemFinished/ItemStarted since 177: []
+A db/file c.txt: {"global":{"deleted":true,"ver":["WZDQC5B:1797349822"]},"local":{"deleted":false,"ver":["WZDQC5B:1797349678"],"ignored":false}}
+A-data: ./a.txt ./b.txt ./c.txt ./m.txt ./r.txt ./sub/d.txt 
+=== T3/T4 modify m.txt, rename r.txt->r2.txt, both links (15:51:22)
+C: {"state":"idle","globalFiles":3,"localFiles":3,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":3}
+B: {"state":"idle","globalFiles":3,"localFiles":3,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":3}
+A: {"state":"idle","globalFiles":3,"localFiles":7,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":3}
+A completion C/B: {"completion":100,"needItems":0,"needDeletes":0} {"completion":100,"needItems":0,"needDeletes":0} 
+C sees A completion: {"completion":95,"needItems":0,"needDeletes":4}
+B sees A completion: {"completion":95,"needItems":0,"needDeletes":4}
+A need: []
+A folder errors: []
+A ItemFinished/ItemStarted since 230: []
+A db/file r.txt: {"global":{"deleted":true,"ver":["WZDQC5B:1797349859"]},"local":{"deleted":false,"ver":["WZDQC5B:1797349678"],"ignored":false}}
+A-data: ./.stversions/m~20261215-155100.txt ./a.txt ./b.txt ./c.txt ./m.txt ./r.txt ./r2.txt ./sub/d.txt 
+=== T5 after A restart (15:52:02)
+C: {"state":"idle","globalFiles":3,"localFiles":3,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":3}
+B: {"state":"idle","globalFiles":3,"localFiles":3,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":3}
+A: {"state":"idle","globalFiles":3,"localFiles":7,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":3}
+A completion C/B: {"completion":100,"needItems":0,"needDeletes":0} {"completion":100,"needItems":0,"needDeletes":0} 
+C sees A completion: {"completion":95,"needItems":0,"needDeletes":4}
+B sees A completion: {"completion":95,"needItems":0,"needDeletes":4}
+A need: []
+A folder errors: []
+A ItemFinished/ItemStarted since 0: []
+A db/file a.txt: {"global":{"deleted":true,"ver":["WZDQC5B:1797349706"]},"local":{"deleted":false,"ver":["WZDQC5B:1797349678"],"ignored":false}}
+A-data: ./.stversions/m~20261215-155100.txt ./a.txt ./b.txt ./c.txt ./m.txt ./r.txt ./r2.txt ./sub/d.txt 
+=== T6 re-create a.txt on C with new content (15:52:28)
+C: {"state":"idle","globalFiles":4,"localFiles":4,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":4}
+B: {"state":"idle","globalFiles":4,"localFiles":4,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":4}
+A: {"state":"idle","globalFiles":4,"localFiles":7,"needFiles":0,"needDeletes":0,"receiveOnlyChangedFiles":0,"errors":0,"pullErrors":0,"inSyncFiles":4}
+A completion C/B: {"completion":100,"needItems":0,"needDeletes":0} {"completion":100,"needItems":0,"needDeletes":0} 
+C sees A completion: {"completion":95,"needItems":0,"needDeletes":3}
+B sees A completion: {"completion":95,"needItems":0,"needDeletes":3}
+A need: []
+A folder errors: []
+A ItemFinished/ItemStarted since 0: [{"type":"ItemStarted","item":"a.txt","action":"update","err":null},{"type":"ItemFinished","item":"a.txt","action":"update","err":null}]
+A db/file a.txt: {"global":{"deleted":false,"ver":["WZDQC5B:1797349927"]},"local":{"deleted":false,"ver":["WZDQC5B:1797349927"],"ignored":false}}
+A-data: ./.stversions/a~20261215-155208.txt ./.stversions/m~20261215-155100.txt ./a.txt ./b.txt ./c.txt ./m.txt ./r.txt ./r2.txt ./sub/d.txt 
+=== A unfiltered /rest/events?since=0, ItemFinished + LocalIndexUpdated (before A restart)
+{"id":45,"time":"15:47:59","type":"ItemFinished","item":"sub","action":"update"}
+{"id":53..58,"time":"15:47:59","type":"ItemFinished","items":"sub/d.txt r.txt b.txt c.txt m.txt a.txt","action":"update"}
+{"id":59,"time":"15:47:59","type":"LocalIndexUpdated","files":["sub","sub/d.txt","r.txt","b.txt","c.txt","m.txt","a.txt"]}
+{"id":238,"time":"15:51:00","type":"ItemFinished","item":"r2.txt","action":"update"}
+{"id":239,"time":"15:51:00","type":"ItemFinished","item":"m.txt","action":"update"}
+{"id":240,"time":"15:51:00","type":"LocalIndexUpdated","files":["r2.txt","m.txt"]}
+=== A unfiltered events after restart
+{"item":"a.txt","action":"update","err":null}

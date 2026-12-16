@@ -1,0 +1,8 @@
+== B
+{"f":"big.bin","ver":["U2CO4UB:1797347972"],"mb":"U2CO4UB","local":["U2CO4UB:1797347972"],"avail":[{"id":"XQX5G5D-NDXTN54-6WNTUL5-PRPO33N-OQDQHNA-C6Z7LZJ-FIS7Z6V-WNEAEQV","fromTemporary":false}]}
+{"f":"sub/small.txt","ver":["U2CO4UB:1797347972"],"mb":"U2CO4UB","local":["U2CO4UB:1797347972"],"avail":[{"id":"XQX5G5D-NDXTN54-6WNTUL5-PRPO33N-OQDQHNA-C6Z7LZJ-FIS7Z6V-WNEAEQV","fromTemporary":false}]}
+{"f":"empty.txt","ver":["U2CO4UB:1797347972"],"mb":"U2CO4UB","local":["U2CO4UB:1797347972"],"avail":[{"id":"XQX5G5D-NDXTN54-6WNTUL5-PRPO33N-OQDQHNA-C6Z7LZJ-FIS7Z6V-WNEAEQV","fromTemporary":false}]}
+== A
+{"f":"big.bin","ver":["U2CO4UB:1797347972"],"mb":"U2CO4UB","local":["U2CO4UB:1797347972"],"avail":[{"id":"P76WCCS-VYNNENQ-OCLCJG3-TIKWA6Y-HCMUHE6-LLN4SHQ-IA5TF7P-SYGIUAH","fromTemporary":false}]}
+{"f":"sub/small.txt","ver":["U2CO4UB:1797347972"],"mb":"U2CO4UB","local":["U2CO4UB:1797347972"],"avail":[{"id":"P76WCCS-VYNNENQ-OCLCJG3-TIKWA6Y-HCMUHE6-LLN4SHQ-IA5TF7P-SYGIUAH","fromTemporary":false}]}
+{"f":"empty.txt","ver":["U2CO4UB:1797347972"],"mb":"U2CO4UB","local":["U2CO4UB:1797347972"],"avail":[{"id":"P76WCCS-VYNNENQ-OCLCJG3-TIKWA6Y-HCMUHE6-LLN4SHQ-IA5TF7P-SYGIUAH","fromTemporary":false}]}

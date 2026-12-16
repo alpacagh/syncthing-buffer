@@ -1,0 +1,11 @@
+== after
+{"localFiles":3,"localBytes":314572806,"globalFiles":3,"needFiles":0}
+/tmp/lab/A-data/.stfolder/syncthing-folder-7a7db4.txt
+/tmp/lab/A-data/big.bin
+/tmp/lab/A-data/empty.txt
+/tmp/lab/A-data/sub/small.txt
+{"avail":null,"ver":["U2CO4UB:1797347972"],"deleted":false}
+{"completion":0,"globalBytes":314572806,"globalItems":4,"needBytes":314572806,"needDeletes":0,"needItems":4,"remoteState":"valid","sequence":0}
+deletes:
+2026-12-15 15:19:35 INF Peer has a new index ID (device=P76WCCS folder.id=bk folder.type=receiveonly indexid=0x22D1040FD845B37A log.pkg=model)
+2026-12-15 15:20:12 INF Peer has a new index ID (device=P76WCCS folder.id=bk folder.type=receiveonly indexid=0xA1171EBD79FED7CD log.pkg=model)

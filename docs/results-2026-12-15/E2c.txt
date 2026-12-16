@@ -1,0 +1,5 @@
+== H2c
+/tmp/lab/A-data/.stfolder/syncthing-folder-7a7db4.txt
+/tmp/lab/A-data/.stversions/sub/small.txt
+/tmp/lab/A-data/big.bin
+/tmp/lab/A-data/empty.txt

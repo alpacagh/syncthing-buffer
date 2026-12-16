@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stbuffer</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --bg:#fbfbfd; --card:#fff; --acc:#0a66c2; --ok:#1a7f37; --warn:#b35900; --err:#c62828; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#f2f2f2; --muted:#a1a1a6; --line:#3a3a3c; --bg:#111113; --card:#1c1c1e; --acc:#4da3ff; --ok:#3fb950; --warn:#e3a008; --err:#ff6b6b; } }
+  * { box-sizing:border-box; }
+  body { font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:var(--fg); background:var(--bg); margin:0; }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  main { max-width:1100px; margin:0 auto; padding:16px 20px 60px; }
+  h2 { font-size:15px; margin:26px 0 10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+  .stat b { display:block; font-size:18px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:12px; }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin:8px 0 4px; display:flex; }
+  .bar i { display:block; height:100%; }
+  .muted { color:var(--muted); } .ok { color:var(--ok); } .err { color:var(--err); } .warn { color:var(--warn); }
+  code, .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; word-break:break-all; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; font-size:12px; color:var(--muted); }
+  input, select { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:5px; padding:4px 6px; width:100%; }
+  input[type=checkbox] { width:auto; }
+  label.f { display:block; font-size:12px; color:var(--muted); margin-bottom:8px; }
+  label.f > input, label.f > select { margin-top:2px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:5px; padding:5px 10px; cursor:pointer; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:0 12px; }
+  .savebar { position:sticky; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:10px 0; display:flex; gap:12px; align-items:center; }
+  button.link { border:0; background:none; padding:0; color:var(--acc); text-align:left; }
+  table.peers { margin-top:8px; } table.peers td, table.peers th { padding:4px 8px 4px 0; } table.peers tr:last-child td { border-bottom:0; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  dialog { border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--fg); max-width:380px; width:calc(100% - 32px); text-align:center; padding:18px; }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog h3 { margin:0 0 10px; font-size:15px; }
+  dialog img { width:100%; max-width:280px; image-rendering:pixelated; border-radius:6px; background:#fff; }
+  dialog code { display:block; margin:10px 0; user-select:all; }
+  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; border:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>stbuffer</h1>
+  <span class="muted" id="ver"></span>
+  <span>This device ID: <code id="myid">…</code> <button type="button" id="myqr" data-qr="" data-self="1">Show QR code</button></span>
+</header>
+<main>
+  <div id="globalErr" class="err"></div>
+
+  <h2>Folders</h2>
+  <div id="folders"></div>
+
+  <h2>Connections</h2>
+  <div class="card"><table><thead><tr><th>Device</th><th>Role</th><th>Address</th><th>Software</th><th>Since</th></tr></thead><tbody id="conns"></tbody></table></div>
+  <div id="unknown"></div>
+
+  <h2>Settings</h2>
+  <form id="cfgForm" onsubmit="return false">
+    <div class="card">
+      <div class="row">
+        <label class="f">Device name<input id="c_name"></label>
+        <label class="f">Listen address (BEP)<input id="c_listen" placeholder="tcp://0.0.0.0:22000"></label>
+        <label class="f">Keep free on disk (GiB)<input id="c_minfree" type="number" min="0" step="0.5"></label>
+      </div>
+    </div>
+
+    <h2>Devices</h2>
+    <div class="card">
+      <table><thead><tr><th style="width:18%">Name</th><th>Device ID</th><th style="width:28%">Addresses (comma separated, or <code>dynamic</code>)</th><th></th></tr></thead>
+      <tbody id="devs"></tbody></table>
+      <p><button type="button" onclick="addDevice()">Add device</button></p>
+    </div>
+
+    <h2>Shares</h2>
+    <div id="fcfg"></div>
+    <p><button type="button" onclick="addFolder()">Add share</button></p>
+
+    <div class="savebar">
+      <button class="primary" type="button" onclick="save()">Save and apply</button>
+      <button type="button" onclick="loadConfig()">Discard changes</button>
+      <span id="saveMsg"></span>
+    </div>
+  </form>
+</main>
+<dialog id="qr" aria-labelledby="qrName">
+  <h3 id="qrName"></h3>
+  <img id="qrImg" alt="QR code of the device ID">
+  <code id="qrID"></code>
+  <div id="qrHelp" class="muted" style="margin-bottom:12px"></div>
+  <button type="button" onclick="copyID()" id="qrCopy">Copy ID</button>
+  <button type="button" onclick="$('qr').close()">Close</button>
+</dialog>
+<script>
+const GiB = 1024**3;
+const ROLE = {source:'source (send-only)', sink:'sink (receive-only)'};
+let cfg = null, dirty = false, removed = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtB(n) { n = n||0; const u=['B','KiB','MiB','GiB','TiB']; let i=0; while (n>=1024 && i<u.length-1) { n/=1024; i++; } return (i?n.toFixed(1):n)+' '+u[i]; }
+const fmtSpeed = n => n > 0 ? fmtB(n)+'/s' : '–';
+const idButton = (id, name) => `<button type="button" class="link" data-qr="${esc(id)}" data-name="${esc(name)}" title="Show the device ID as a QR code">${esc(name||id.slice(0,7))}</button>`;
+function devName(id) { const d = (cfg?.devices||[]).find(d => d.id===id); return d ? (d.name||id.slice(0,7)) : id.slice(0,7); }
+
+async function api(method, path, body) {
+  const r = await fetch(path, {method, headers:{'X-Stbuffer':'1','Content-Type':'application/json'}, body: body?JSON.stringify(body):undefined});
+  if (!r.ok) throw new Error((await r.text()).trim());
+  return r.json();
+}
+
+async function refresh() {
+  let st;
+  try { st = await api('GET','/rest/status'); $('globalErr').textContent = st.lastError||''; }
+  catch (e) { $('globalErr').textContent = 'stbuffer not reachable: '+e.message; return; }
+  $('myid').textContent = $('myqr').dataset.qr = st.myID; $('ver').textContent = st.version;
+  $('conns').innerHTML = (st.connections||[]).map(c => `<tr><td>${idButton(c.device, c.name)}<br><span class="mono muted">${esc(c.device.slice(0,7))}</span></td><td>${esc(ROLE[c.role]||c.role)}</td><td class="mono">${esc(c.address)}</td><td>${esc(c.client)}</td><td>${esc(c.since)}</td></tr>`).join('') || '<tr><td colspan=5 class="muted">No peers connected.</td></tr>';
+  $('unknown').innerHTML = (st.unknownDevices||[]).map(u => `<div class="card warn">Unknown device tried to connect from <span class="mono">${esc(u.address)}</span> at ${esc(u.seen)}: <code>${esc(u.device)}</code> <button type="button" onclick="addDevice('${esc(u.device)}')">Add it</button></div>`).join('');
+  $('folders').innerHTML = (st.folders||[]).map(folderCard).join('') || '<div class="card muted">No shares configured yet. Add devices and a share below.</div>';
+}
+
+function folderCard(f) {
+  const q = f.quotaBytes||1, used = f.usedBytes, res = f.reservedBytes;
+  const pct = x => Math.min(100, 100*x/q).toFixed(1)+'%';
+  const fetching = f.fetching ? `<div>Fetching <span class="mono">${esc(f.fetching.name)}</span>: ${fmtB(f.fetching.done)} / ${fmtB(f.fetching.size)}</div>` : '';
+  const state = p => !p.connected ? '<span class="muted">offline</span>' : p.encrypted ? '<span class="err">shares this folder encrypted: not supported</span>' : p.sharing || f.paused ? '<span class="ok">connected</span>' : '<span class="warn" title="Accept or resume the share on that device">connected, but not sharing this folder</span>';
+  const peer = (p, role, arrow, note) => `<tr><td>${idButton(p.device, p.name)}</td><td class="muted">${role}</td><td>${state(p)}${note}</td><td class="num">${arrow} ${fmtSpeed(p.bytesPerSecond)}</td></tr>`;
+  const peers = `<table class="peers"><thead><tr><th>Device</th><th>Role</th><th>Status</th><th class="num" title="File data of this share only, averaged over 10 seconds">Speed, this share</th></tr></thead><tbody>
+    ${f.source ? peer(f.source, 'source', '↓', '') : '<tr><td colspan=4 class="warn">No source chosen.</td></tr>'}
+    ${(f.sinks||[]).map(s => peer(s, 'sink', '↑', ` <span class="muted">· ${s.files} files in its index</span>`)).join('') || '<tr><td colspan=4 class="warn">No sinks chosen.</td></tr>'}
+  </tbody></table>`;
+  const sourceOnly = f.pendingBytes>0 ? `<span class="warn">${fmtB(f.pendingBytes)} exist only on the source. Don't delete them there yet.</span>` : `<span class="ok">Nothing is held only by the source.</span>`;
+  const n = (k, one, many) => k+' '+(k===1?one:many);
+  const stuck = (f.goneFiles ? `<div class="warn">${n(f.goneFiles, 'cached entry was', 'cached entries were')} deleted on the source. What the sinks don't take will be ${f.keepStuck?'kept as stuck files':'dropped'}.</div>` : '')
+    + (f.stuckDropped ? `<div class="warn">${n(f.stuckDropped, 'file', 'files')} dropped since the last start: deleted on the source, and no sink wanted ${f.stuckDropped===1?'it':'them'}.</div>` : '')
+    + (f.stuckFiles ? `<div class="warn">${n(f.stuckFiles, 'stuck file', 'stuck files')} (${fmtB(f.stuckBytes)}) kept in <span class="mono">${esc(f.stuckDir)}</span></div>` : '');
+  const disk = (f.waitingForDisk ? `<div class="warn">Waiting for disk space: ${fmtB(f.freeBytes)} free, and ${fmtB(f.minFreeBytes)} must stay free.</div>` : '')
+    + (f.quotaOverDisk ? `<div class="warn">The quota is larger than this disk allows (its size less the ${fmtB(f.minFreeBytes)} to keep free).</div>` : '');
+  const hold = f.holdingFor ? `<div class="warn">Making room for <span class="mono">${esc(f.holdingFor)}</span>, which has waited for more than 30 minutes. Other files wait until it fits.</div>` : '';
+  const notTaken = (f.sinks||[]).filter(s => s.notTaken).map(s => `<div class="warn">${n(s.notTaken, 'file', 'files')} not taken by sink ${esc(s.name||s.device.slice(0,7))} for more than 1 h. It may ignore ${s.notTaken===1?'it':'them'}, or be unable to store ${s.notTaken===1?'it':'them'}: see its own page.</div>`).join('');
+  const failing = f.failingFiles ? `<div class="warn">${n(f.failingFiles, 'file', 'files')} failing; other files go first. Last: ${esc(f.failingError)}</div>` : '';
+  return `<div class="card">
+    <div><b>${esc(f.label||f.id)}</b> <span class="muted mono">${esc(f.id)}</span> ${f.paused?'<span class="pill warn">paused</span>':''}</div>
+    <div class="grid" style="margin-top:8px">
+      <div class="stat"><b>${f.pendingFiles}</b><span>Pending (${fmtB(f.pendingBytes)})</span></div>
+      <div class="stat"><b>${f.cachedFiles}</b><span>Cached (${fmtB(f.cachedBytes)})</span></div>
+      <div class="stat"><b>${f.delivered}</b><span>Delivered (on a sink)</span></div>
+      <div class="stat"><b>${fmtB(f.servedBytes)}</b><span>Sent to sinks</span></div>
+      <div class="stat"><b>${f.tooLarge}</b><span>Too large for quota</span></div>
+    </div>
+    <div class="bar" title="spool"><i style="width:${pct(used)};background:var(--acc)"></i><i style="width:${pct(res)};background:var(--warn)"></i></div>
+    <div class="muted">Spool ${fmtB(used)} used + ${fmtB(res)} reserved of ${fmtB(f.quotaBytes)} quota · disk free ${fmtB(f.freeBytes)}</div>
+    ${fetching}<div style="margin-top:6px">${sourceOnly}</div>
+    ${disk}${hold}${failing}${stuck}${notTaken}${peers}
+    ${f.lastError?`<div class="err" style="margin-top:6px">${esc(f.lastError)}</div>`:''}
+  </div>`;
+}
+
+// ---- QR codes ----
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-qr]');
+  if (b && b.dataset.qr) showQR(b.dataset.qr, b.dataset.self ? 'This buffer' : b.dataset.name || 'Device', !!b.dataset.self);
+  if (e.target === $('qr')) $('qr').close(); // click outside
+});
+function showQR(id, name, self) {
+  $('qrName').textContent = name; $('qrID').textContent = id; $('qrImg').src = '/qr/?text='+encodeURIComponent(id); $('qrCopy').textContent = 'Copy ID';
+  const host = location.hostname, port = (cfg?.listenAddress||'').match(/:(\d+)$/)?.[1] || '22000';
+  const local = ['localhost','127.0.0.1','[::1]'].includes(host);
+  $('qrHelp').innerHTML = 'Scan it in the Syncthing app when adding a device.' + (self && !local ? `<br>Then set its address to:<span class="mono" style="display:block;margin-top:4px;color:var(--fg);user-select:all">tcp://${esc(host)}:${port}</span>` : '');
+  $('qr').showModal();
+}
+function copyID() { // navigator.clipboard needs https, which this page usually does not have
+  const r = document.createRange(); r.selectNodeContents($('qrID'));
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  $('qrCopy').textContent = document.execCommand('copy') ? 'Copied' : 'Press Ctrl/Cmd+C';
+}
+
+// ---- config editor ----
+async function loadConfig() {
+  cfg = await api('GET','/rest/config'); dirty = false; removed = []; noteIDs(); renderConfig(); $('saveMsg').textContent='';
+}
+// Remember the saved folder IDs, to tell a removed share from a renamed one.
+function noteIDs() { for (const f of cfg.folders||[]) Object.defineProperty(f, 'savedID', {value:f.id}); }
+function renderConfig() {
+  $('c_name').value = cfg.deviceName||''; $('c_listen').value = cfg.listenAddress||''; $('c_minfree').value = ((cfg.minFreeBytes||0)/GiB);
+  $('devs').innerHTML = (cfg.devices||[]).map((d,i) => `<tr>
+    <td><input value="${esc(d.name)}" onchange="cfg.devices[${i}].name=this.value"></td>
+    <td><input class="mono" value="${esc(d.id)}" onchange="cfg.devices[${i}].id=this.value.trim()"></td>
+    <td><input value="${esc((d.addresses||[]).join(', '))}" onchange="cfg.devices[${i}].addresses=this.value.split(',').map(s=>s.trim()).filter(Boolean)"></td>
+    <td style="white-space:nowrap">${d.id?`<button type="button" data-qr="${esc(d.id)}" data-name="${esc(d.name)}">QR</button> `:''}<button type="button" onclick="cfg.devices.splice(${i},1);renderConfig()">Remove</button></td></tr>`).join('') || '<tr><td colspan=4 class="muted">No devices yet. Add your source (such as a phone) and your sinks by their Syncthing device IDs.</td></tr>';
+  $('fcfg').innerHTML = (cfg.folders||[]).map(folderForm).join('');
+}
+function folderForm(f, i) {
+  const devs = cfg.devices||[];
+  const src = (f.devices||[]).find(d => d.role==='source')?.id || '';
+  const sinks = new Set((f.devices||[]).filter(d => d.role==='sink').map(d => d.id));
+  return `<div class="card">
+    <div class="row">
+      <label class="f">Folder ID (same on all devices)<input class="mono" value="${esc(f.id)}" onchange="cfg.folders[${i}].id=this.value.trim()"></label>
+      <label class="f">Label<input value="${esc(f.label)}" onchange="cfg.folders[${i}].label=this.value"></label>
+      <label class="f">Spool directory (absolute path)<input class="mono" value="${esc(f.spoolDir)}" onchange="cfg.folders[${i}].spoolDir=this.value.trim()"></label>
+      <label class="f">Quota (GiB)<input type="number" min="0.1" step="0.5" value="${(f.quotaBytes||0)/GiB}" onchange="cfg.folders[${i}].quotaBytes=Math.round(parseFloat(this.value)*${GiB})"></label>
+    </div>
+    <div class="row">
+      <label class="f">Source (send-only)<select onchange="setSource(${i}, this.value)"><option value="">(none)</option>${devs.map(d => `<option value="${esc(d.id)}" ${d.id===src?'selected':''}>${esc(d.name||d.id.slice(0,7))}</option>`).join('')}</select></label>
+      <div class="f"><span class="muted" style="font-size:12px">Sinks (receive-only)</span><br>${devs.map(d => `<label><input type="checkbox" ${sinks.has(d.id)?'checked':''} onchange="setSink(${i}, '${esc(d.id)}', this.checked)"> ${esc(d.name||d.id.slice(0,7))}</label>`).join('<br>') || '<span class="muted">add devices first</span>'}</div>
+      <label class="f">A file is delivered when<select onchange="cfg.folders[${i}].confirm=this.value">${confirmOptions(f.confirm, sinks.size)}</select></label>
+      <div class="f">
+        <label><input type="checkbox" ${f.paused?'checked':''} onchange="cfg.folders[${i}].paused=this.checked"> Paused</label><br>
+        <label title="Off is recommended: deleting on the source frees space there; the sinks keep the file."><input type="checkbox" ${f.propagateDeletes?'checked':''} onchange="cfg.folders[${i}].propagateDeletes=this.checked"> Pass source deletes on to sinks</label><br>
+        <label title="If a file is deleted on the source before a sink has taken it, the sinks may not want it any more. Off: such files are dropped. On: they are moved to the subdirectory 'stuck' of the spool directory, outside of the quota."><input type="checkbox" ${f.keepStuck?'checked':''} onchange="cfg.folders[${i}].keepStuck=this.checked"> Keep stuck files</label>
+      </div>
+    </div>
+    <button type="button" onclick="if(confirm('Remove this share? Files cached for it stay in the spool directory but are no longer sent. Adding the share again with the same folder ID and spool directory continues where it stopped.')){removed.push(...cfg.folders.splice(${i},1).map(f=>f.savedID));renderConfig()}">Remove share</button>
+  </div>`;
+}
+function confirmOptions(cur, sinks) {
+  const opts = {any:'any sink has it', all:'all sinks have it'};
+  for (let n = 2; n < sinks; n++) opts[n] = n+' sinks have it'; // all of them is 'all'
+  cur = cur && cur !== '1' ? cur : 'any';
+  if (!(cur in opts)) opts[cur] = cur + ' sinks have it';
+  return ['any', 'all', ...Object.keys(opts).filter(k => k !== 'any' && k !== 'all')].map(v => `<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(opts[v])}</option>`).join('');
+}
+function setSource(i, id) {
+  const f = cfg.folders[i];
+  f.devices = (f.devices||[]).filter(d => d.role!=='source' && d.id!==id);
+  if (id) f.devices.push({id, role:'source'});
+  renderConfig();
+}
+function setSink(i, id, on) {
+  const f = cfg.folders[i];
+  f.devices = (f.devices||[]).filter(d => !(d.id===id));
+  if (on) f.devices.push({id, role:'sink'});
+  renderConfig();
+}
+function addDevice(id) { (cfg.devices ||= []).push({id:id||'', name:'', addresses:['dynamic']}); renderConfig(); }
+function addFolder() { (cfg.folders ||= []).push({id:'', label:'', spoolDir:'', quotaBytes:20*GiB, confirm:'any', devices:[]}); renderConfig(); }
+async function save() {
+  cfg.deviceName = $('c_name').value; cfg.listenAddress = $('c_listen').value.trim(); cfg.minFreeBytes = Math.round(parseFloat($('c_minfree').value||'0')*GiB);
+  const q = removed.filter(Boolean).map(id => 'removed='+encodeURIComponent(id)).join('&');
+  try { cfg = await api('PUT','/rest/config'+(q&&'?'+q), cfg); removed = []; noteIDs(); renderConfig(); $('saveMsg').innerHTML = '<span class="ok">Saved. Connections restart with the new settings.</span>'; }
+  catch (e) { $('saveMsg').innerHTML = '<span class="err">'+esc(e.message)+'</span>'; }
+}
+loadConfig().then(refresh); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+--- 15:32:16 B-done
+B progress: {"inSyncBytes":314572800,"needBytes":0}
+A avail: [{C,fromTemporary:false},{B,fromTemporary:false}]
+A inBytes: {"B":278993977,"C":3682752}
+--- (A pauses C) 15:32:19 step8-A-done
+A avail: [{B,fromTemporary:false}]
+A inBytes: {"B":312026791,"C":0}
+cmp C/big.bin A/big.bin: SAME

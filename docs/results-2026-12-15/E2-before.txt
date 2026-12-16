@@ -1,0 +1,8 @@
+== before
+{"localFiles":3,"localBytes":314572806,"globalFiles":3,"needFiles":0}
+/tmp/lab/A-data/.stfolder/syncthing-folder-7a7db4.txt
+/tmp/lab/A-data/big.bin
+/tmp/lab/A-data/empty.txt
+/tmp/lab/A-data/sub/small.txt
+[{"id":"P76WCCS-VYNNENQ-OCLCJG3-TIKWA6Y-HCMUHE6-LLN4SHQ-IA5TF7P-SYGIUAH","fromTemporary":false}]
+{"completion":100,"globalBytes":314572806,"globalItems":4,"needBytes":0,"needDeletes":0,"needItems":0,"remoteState":"valid","sequence":8}
