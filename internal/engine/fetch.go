@@ -19,7 +19,11 @@ import (
 )
 
 const (
-	blocksInFlight = 8 // requests in flight for one file
+	// How many bytes a share may have requested from its source and not yet
+	// received. A phone answers in bursts: it can go silent for seconds and
+	// then send all it has been asked for at Wi-Fi speed, so a lot must be
+	// asked for at a time.
+	requestBudget = 32 << 20
 
 	// How many files may be fetched at once, and how large they may be
 	// together before no further one starts (one always may). See startFetch.
@@ -139,7 +143,6 @@ func (f *folder) fetchBlocks(ctx context.Context, pc *peerConn, fs *fetchState, 
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	sem := make(chan struct{}, blocksInFlight)
 	var wg sync.WaitGroup
 	var once sync.Once
 	var firstErr error
@@ -147,16 +150,13 @@ func (f *folder) fetchBlocks(ctx context.Context, pc *peerConn, fs *fetchState, 
 		once.Do(func() { firstErr = err; cancel() })
 	}
 	for i, b := range fi.Blocks {
-		select {
-		case sem <- struct{}{}:
-		case <-ctx.Done():
-		}
-		if ctx.Err() != nil {
+		n := min(int64(b.Size), requestBudget)
+		if f.requests.Acquire(ctx, n) != nil {
 			break
 		}
 		wg.Add(1)
 		go func() {
-			defer func() { <-sem; wg.Done() }()
+			defer func() { f.requests.Release(n); wg.Done() }()
 			data, err := pc.conn.Request(ctx, &protocol.Request{
 				Folder:  f.cfg.ID,
 				Name:    fi.Name,

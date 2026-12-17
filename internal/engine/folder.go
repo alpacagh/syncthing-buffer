@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/syncthing/syncthing/lib/protocol"
+	"golang.org/x/sync/semaphore"
 
 	"github.com/alpacagh/syncthing-buffer/internal/config"
 	"github.com/alpacagh/syncthing-buffer/internal/store"
@@ -60,6 +61,7 @@ type folder struct {
 
 	mu          sync.Mutex
 	fetching    map[string]*fetchState // downloads in progress, by file name
+	requests    *semaphore.Weighted    // bytes requested from the source, see requestBudget
 	tooLarge    map[string]bool        // files already reported as larger than the quota
 	dirty       map[string]bool        // files to re-evaluate in the next round
 	allDirty    bool                   // re-evaluate everything: after start or a replaced index
@@ -123,6 +125,7 @@ func newFolder(e *Engine, fc config.Folder, minFree int64) *folder {
 		inbox:    newInbox(),
 		stopped:  make(chan struct{}),
 		fetching: map[string]*fetchState{},
+		requests: semaphore.NewWeighted(requestBudget),
 		tooLarge: map[string]bool{},
 		dirty:    map[string]bool{},
 		allDirty: true,
