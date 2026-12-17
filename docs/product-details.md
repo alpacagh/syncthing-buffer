@@ -47,8 +47,11 @@ receive-only node that keeps them.
 | **Cached** | The buffer has it completely, with every block checked, and offers it to the sinks | yes |
 | **Delivered** | Enough sinks have this version or a newer one, whichever way they got it | no |
 
-- **Order:** one file at a time per share, oldest first by modification time. If
-  the oldest doesn't fit into the free space, the oldest one that fits goes first.
+- **Order:** oldest first by modification time. If the oldest doesn't fit into the
+  free space, the oldest one that fits goes first. Small files download up to 16 at a
+  time, because a phone can take seconds before it starts sending each one; a new
+  download starts only while those in progress are under 64 MiB together, so large
+  files go one after the other.
 - **A download that fails,** for example because the source can't read the file, doesn't hold
   up the others. It is tried again after 30 seconds, then 1 minute, 2 minutes and so on, up to once an hour,
   and at once if the source has a new version. The page shows how many files are failing, and the latest error.

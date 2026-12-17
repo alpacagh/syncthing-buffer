@@ -44,7 +44,8 @@ type FolderStatus struct {
 	StuckDir       string     `json:"stuckDir"`
 	KeepStuck      bool       `json:"keepStuck"`
 	ServedBytes    int64      `json:"servedBytes"`
-	Fetching       *Fetching  `json:"fetching,omitempty"`
+	Fetching       *Fetching  `json:"fetching,omitempty"` // the oldest download in progress
+	FetchingFiles  int        `json:"fetchingFiles"`      // how many are in progress
 	Source         *PeerStat  `json:"source,omitempty"`
 	Sinks          []SinkStat `json:"sinks"`
 	LastError      string     `json:"lastError,omitempty"`
@@ -147,8 +148,15 @@ func (f *folder) status(cfg config.Config) FolderStatus {
 			fs.FailingError = fl.at.Format(time.DateTime) + " " + name + ": " + fl.err + ". Next try at " + fl.next.Format(time.TimeOnly)
 		}
 	}
-	if f.fetching != nil {
-		fs.Fetching = &Fetching{Name: f.fetching.fi.Name, Size: f.fetching.fi.Size, Done: f.fetching.done.Load(), Since: f.fetching.started.Format(time.DateTime)}
+	var oldest *fetchState
+	for _, x := range f.fetching {
+		fs.FetchingFiles++
+		if oldest == nil || x.started.Before(oldest.started) {
+			oldest = x
+		}
+	}
+	if oldest != nil {
+		fs.Fetching = &Fetching{Name: oldest.fi.Name, Size: oldest.fi.Size, Done: oldest.done.Load(), Since: oldest.started.Format(time.DateTime)}
 	}
 	f.mu.Unlock()
 	fs.ID, fs.Label, fs.Paused, fs.QuotaBytes = f.cfg.ID, f.cfg.Label, f.cfg.Paused, f.cfg.QuotaBytes

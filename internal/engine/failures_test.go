@@ -234,9 +234,10 @@ func TestChooseNext(t *testing.T) {
 	f := newFolder(testEngine(t), config.Folder{ID: "cam", QuotaBytes: 100}, 0)
 	now := time.Now()
 	const roomy = 1 << 40
+	var busy map[string]*fetchState // being fetched
 	check := func(when string, used, diskRoom int64, after time.Duration, next, hold string) {
 		t.Helper()
-		n, h := f.chooseNext(used, diskRoom, now.Add(after))
+		n, h := f.chooseNext(used, diskRoom, busy, now.Add(after))
 		if n != next || h != hold {
 			t.Errorf("%s: next %q, hold %q; want %q, %q", when, n, h, next, hold)
 		}
@@ -247,6 +248,9 @@ func TestChooseNext(t *testing.T) {
 	check("still overtaken", 50, roomy, 29*time.Minute, "small", "")
 	check("waited long enough", 50, roomy, 30*time.Minute, "", "big")
 	check("fits now", 20, roomy, 31*time.Minute, "big", "")
+	busy = map[string]*fetchState{"big": {}}
+	check("files being fetched are left out", 20, roomy, 31*time.Minute, "small", "")
+	busy = nil
 
 	f.failed["big"] = failure{next: now.Add(2 * time.Hour)}
 	check("failing files don't hold up others", 50, roomy, time.Hour, "small", "")

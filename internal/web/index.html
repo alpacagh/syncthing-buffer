@@ -125,7 +125,7 @@ async function refresh() {
 function folderCard(f) {
   const q = f.quotaBytes||1, used = f.usedBytes, res = f.reservedBytes;
   const pct = x => Math.min(100, 100*x/q).toFixed(1)+'%';
-  const fetching = f.fetching ? `<div>Fetching <span class="mono">${esc(f.fetching.name)}</span>: ${fmtB(f.fetching.done)} / ${fmtB(f.fetching.size)}</div>` : '';
+  const fetching = f.fetching ? `<div>Fetching ${f.fetchingFiles>1?f.fetchingFiles+' files, the oldest ':''}<span class="mono">${esc(f.fetching.name)}</span>: ${fmtB(f.fetching.done)} / ${fmtB(f.fetching.size)}</div>` : '';
   const state = p => !p.connected ? '<span class="muted">offline</span>' : p.encrypted ? '<span class="err">shares this folder encrypted: not supported</span>' : p.sharing || f.paused ? '<span class="ok">connected</span>' : '<span class="warn" title="Accept or resume the share on that device">connected, but not sharing this folder</span>';
   const peer = (p, role, arrow, note) => `<tr><td>${idButton(p.device, p.name)}</td><td class="muted">${role}</td><td>${state(p)}${note}</td><td class="num">${arrow} ${fmtSpeed(p.bytesPerSecond)}</td></tr>`;
   const peers = `<table class="peers"><thead><tr><th>Device</th><th>Role</th><th>Status</th><th class="num" title="File data of this share only, averaged over 10 seconds">Speed, this share</th></tr></thead><tbody>

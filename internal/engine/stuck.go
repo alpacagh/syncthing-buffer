@@ -82,7 +82,10 @@ func (e *Engine) reconnect(pc *peerConn, now time.Time) {
 	e.mu.Lock()
 	for _, f := range e.folders {
 		f.mu.Lock()
-		busy := f.fetching != nil && f.fetching.source == pc.id
+		busy := false
+		for _, fs := range f.fetching {
+			busy = busy || fs.source == pc.id
+		}
 		f.mu.Unlock()
 		if busy {
 			e.mu.Unlock()

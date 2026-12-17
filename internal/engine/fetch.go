@@ -18,7 +18,14 @@ import (
 	"github.com/alpacagh/syncthing-buffer/internal/store"
 )
 
-const blocksInFlight = 8
+const (
+	blocksInFlight = 8 // requests in flight for one file
+
+	// How many files may be fetched at once, and how large they may be
+	// together before no further one starts (one always may). See startFetch.
+	maxFetchFiles = 16
+	maxFetchBytes = 64 << 20
+)
 
 type fetchState struct {
 	fi      protocol.FileInfo
@@ -35,7 +42,7 @@ func (f *folder) fetch(ctx context.Context, pc *peerConn, fs *fetchState) {
 	defer func() {
 		fs.cancel()
 		f.mu.Lock()
-		f.fetching = nil
+		delete(f.fetching, fi.Name)
 		f.mu.Unlock()
 		f.kickNow()
 	}()

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -58,10 +59,10 @@ type folder struct {
 	annMu sync.Mutex // held while announced entries change, so that held matches the database
 
 	mu          sync.Mutex
-	fetching    *fetchState
-	tooLarge    map[string]bool // files already reported as larger than the quota
-	dirty       map[string]bool // files to re-evaluate in the next round
-	allDirty    bool            // re-evaluate everything: after start or a replaced index
+	fetching    map[string]*fetchState // downloads in progress, by file name
+	tooLarge    map[string]bool        // files already reported as larger than the quota
+	dirty       map[string]bool        // files to re-evaluate in the next round
+	allDirty    bool                   // re-evaluate everything: after start or a replaced index
 	held        map[string]heldFile
 	sinkFiles   map[protocol.DeviceID]sinkCount
 	lastErr     string
@@ -121,6 +122,7 @@ func newFolder(e *Engine, fc config.Folder, minFree int64) *folder {
 		kick:     make(chan struct{}, 1),
 		inbox:    newInbox(),
 		stopped:  make(chan struct{}),
+		fetching: map[string]*fetchState{},
 		tooLarge: map[string]bool{},
 		dirty:    map[string]bool{},
 		allDirty: true,
@@ -173,8 +175,8 @@ func (f *folder) run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			f.mu.Lock()
-			if f.fetching != nil {
-				f.fetching.cancel()
+			for _, fs := range f.fetching {
+				fs.cancel()
 			}
 			f.mu.Unlock()
 			return
@@ -263,8 +265,10 @@ func (f *folder) sinkChanged(dev protocol.DeviceID) {
 
 func (f *folder) peerClosed(dev protocol.DeviceID) {
 	f.mu.Lock()
-	if f.fetching != nil && f.fetching.source == dev {
-		f.fetching.cancel()
+	for _, fs := range f.fetching {
+		if fs.source == dev {
+			fs.cancel()
+		}
 	}
 	f.mu.Unlock()
 }
@@ -539,7 +543,7 @@ func heldInfo(fi protocol.FileInfo) heldFile {
 // start the next fetch, refresh status.
 func (f *folder) iterate(ctx context.Context) {
 	f.mu.Lock()
-	fetching := f.fetching
+	fetching := maps.Clone(f.fetching)
 	f.mu.Unlock()
 
 	evicted, announced, err := f.refresh()
@@ -548,9 +552,11 @@ func (f *folder) iterate(ctx context.Context) {
 		return
 	}
 	// A sink may get a file directly while we are still fetching it.
-	if fetching != nil && f.isConfirmed(fetching.fi) {
-		slog.Info("sink already has the file, stopping the fetch", "folder", f.cfg.ID, "file", fetching.fi.Name)
-		fetching.cancel()
+	for _, fs := range fetching {
+		if f.isConfirmed(fs.fi) {
+			slog.Info("sink already has the file, stopping the fetch", "folder", f.cfg.ID, "file", fs.fi.Name)
+			fs.cancel()
+		}
 	}
 
 	// Send new metadata entries as an update; evictions need a full index.
@@ -591,14 +597,12 @@ func (f *folder) iterate(ctx context.Context) {
 	f.tooLarge = tooLarge
 	st.TooLarge = len(tooLarge)
 	// Use the fetch state from the start of this round. A fetch that finished
-	// since then may still be in pending, so starting one now could repeat it;
-	// its end kicks the next round anyway.
-	if fetching == nil {
+	// since then may still be in pending, so it must not start again; its end
+	// kicks the next round anyway.
+	if len(fetching) == 0 {
 		st.WaitingForDisk = f.waitsForDisk(st.UsedBytes, f.diskRoom())
-		f.startFetch(ctx, st.UsedBytes, &st)
-	} else if !f.isAnnounced(fetching.fi) {
-		st.ReservedBytes = fetching.fi.Size
 	}
+	f.startFetch(ctx, st.UsedBytes, fetching, &st)
 	f.mu.Lock()
 	f.stats = st
 	f.mu.Unlock()
@@ -645,10 +649,25 @@ func (f *folder) sinkWait(source *peerConn, now time.Time) time.Duration {
 	return wait
 }
 
-// startFetch starts fetching the oldest pending file that fits.
-func (f *folder) startFetch(ctx context.Context, used int64, st *FolderStatus) {
+// startFetch starts fetching the oldest pending files that fit, next to the
+// ones in busy, which it adds to. A source can take seconds to start sending a
+// file (a phone does) and then send it in a fraction of a second, so small
+// files are fetched several at a time. A further file starts only while the
+// files in progress are small together: big ones go one after the other, as a
+// failed download starts again from the beginning.
+func (f *folder) startFetch(ctx context.Context, used int64, busy map[string]*fetchState, st *FolderStatus) {
+	diskRoom := f.diskRoom()
+	var inFlight int64
+	for _, fs := range busy {
+		inFlight += fs.fi.Size
+		if !f.isAnnounced(fs.fi) {
+			st.ReservedBytes += fs.fi.Size
+			diskRoom -= max(0, fs.fi.Size-fs.done.Load())
+		}
+	}
+	used += st.ReservedBytes
 	src, ok := f.cfg.Source()
-	if !ok || len(f.pending) == 0 {
+	if !ok || len(f.pending) == 0 || len(busy) >= maxFetchFiles || inFlight >= maxFetchBytes {
 		return
 	}
 	pc := f.e.conn(src)
@@ -664,39 +683,47 @@ func (f *folder) startFetch(ctx context.Context, used int64, st *FolderStatus) {
 		}
 		return
 	}
-	diskRoom := f.diskRoom()
-	room := min(f.cfg.QuotaBytes-used, diskRoom)
-	next, hold := f.chooseNext(used, diskRoom, time.Now())
-	st.HoldingFor = hold
-	if next == "" {
-		return
+	for len(busy) < maxFetchFiles && inFlight < maxFetchBytes {
+		room := min(f.cfg.QuotaBytes-used, diskRoom)
+		next, hold := f.chooseNext(used, diskRoom, busy, time.Now())
+		if hold != "" {
+			st.HoldingFor = hold
+		}
+		if next == "" {
+			return
+		}
+		var fi protocol.FileInfo
+		_ = f.e.st.View(f.cfg.ID, func(tx *store.Tx) error {
+			fi, ok = tx.Source(next)
+			return nil
+		})
+		// The source's index may have changed since this round looked at it; then
+		// the file is dirty and the next round decides.
+		if !ok || !needsData(fi) || fi.Size > room {
+			return
+		}
+		fctx, cancel := context.WithCancel(ctx)
+		fs := &fetchState{fi: fi, source: src, cancel: cancel, started: time.Now()}
+		f.mu.Lock()
+		f.fetching[fi.Name] = fs
+		f.mu.Unlock()
+		busy[fi.Name] = fs
+		used += fi.Size
+		diskRoom -= fi.Size
+		inFlight += fi.Size
+		st.ReservedBytes += fi.Size
+		go f.fetch(fctx, pc, fs)
 	}
-	var fi protocol.FileInfo
-	_ = f.e.st.View(f.cfg.ID, func(tx *store.Tx) error {
-		fi, ok = tx.Source(next)
-		return nil
-	})
-	// The source's index may have changed since this round looked at it; then
-	// the file is dirty and the next round decides.
-	if !ok || !needsData(fi) || fi.Size > room {
-		return
-	}
-	fctx, cancel := context.WithCancel(ctx)
-	fs := &fetchState{fi: fi, source: src, cancel: cancel, started: time.Now()}
-	f.mu.Lock()
-	f.fetching = fs
-	f.mu.Unlock()
-	go f.fetch(fctx, pc, fs)
 }
 
 // gapFill is how long smaller files may overtake one that does not fit yet.
 const gapFill = 30 * time.Minute
 
-// chooseNext returns the file to fetch next: the oldest one, or while that
-// does not fit, the oldest one that does. But once a file has been waiting for
+// chooseNext returns the file to fetch next, leaving out the ones in busy: the
+// oldest one, or while that does not fit, the oldest one that does. But once a file has been waiting for
 // room for a while, nothing overtakes it any more, or a steady stream of small
 // files would keep it out forever; hold is then its name.
-func (f *folder) chooseNext(used, diskRoom int64, now time.Time) (next, hold string) {
+func (f *folder) chooseNext(used, diskRoom int64, busy map[string]*fetchState, now time.Time) (next, hold string) {
 	for name := range f.noRoom {
 		if _, ok := f.pending[name]; !ok {
 			delete(f.noRoom, name)
@@ -712,7 +739,7 @@ func (f *folder) chooseNext(used, diskRoom int64, now time.Time) (next, hold str
 		return !ok || x.modifiedS < y.modifiedS || (x.modifiedS == y.modifiedS && a < b)
 	}
 	for name, c := range f.pending {
-		if wait[name] || c.size > mostRoom {
+		if wait[name] || busy[name] != nil || c.size > mostRoom {
 			continue
 		}
 		if older(name, oldest) {
