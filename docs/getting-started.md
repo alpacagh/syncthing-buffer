@@ -224,7 +224,7 @@ which fills the quota while a sink is offline.
 ## Changing settings later
 
 You can change most settings at any time. **Save and apply** restarts the
-connections, and a file being downloaded at that moment starts again.
+connections, and files being downloaded at that moment start again.
 
 Be careful with a share's **folder ID** and **spool directory**. If you have already
 deleted photos on the phone, the buffer may hold the only copy, so stbuffer

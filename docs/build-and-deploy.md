@@ -163,8 +163,8 @@ sudo install -m 755 stbuffer-linux-amd64 /usr/local/bin/stbuffer
 sudo systemctl restart stbuffer
 ```
 
-Buffered files and settings are kept. A file being downloaded at that moment
-starts again.
+Buffered files and settings are kept. Files being downloaded at that moment
+start again.
 
 The home directory holds:
 

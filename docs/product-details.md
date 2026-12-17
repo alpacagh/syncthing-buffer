@@ -153,7 +153,7 @@ Two limits apply, and the stricter one counts:
   larger than the disk allows.
 
 The space for a file is reserved before its download starts, so the quota isn't
-exceeded halfway.
+exceeded halfway. With several downloads at once, each has its own reservation.
 
 **A full buffer is not an error.** Downloading stops, the rest stays Pending on the
 source, and continues as soon as a sink has taken something.
@@ -182,7 +182,8 @@ Per share:
 | **Not taken by sink …** | Cached files that a sink hasn't taken, although it has been connected without doing anything for an hour. It may ignore them, be unable to store them, or have its own changed version. They stay Cached |
 | **Waiting for disk space** | shown if even the smallest Pending file doesn't fit on the disk |
 | **Stuck files** | shown if there are any: cached files that the source has deleted, files dropped, files kept, see [above](#stuck-files) |
-| **Spool … used + … reserved** | complete files, and space set aside for the current download |
+| **Spool … used + … reserved** | complete files, and space set aside for the downloads in progress |
+| **Fetching …** | the oldest download in progress, and how many there are if more than one |
 | **Device table** | the source first, then the sinks. *Connected, but not sharing this folder* means the share is missing or paused on that device |
 | **Speed, this share** | file data of this share only, averaged over 10 seconds: from the source (↓), to a sink (↑) |
 
@@ -208,8 +209,8 @@ if `limitBandwidthInLan` is turned on.
 
 ## What a settings change does to buffered files
 
-Every **Save and apply** restarts all connections, and a file being downloaded at
-that moment starts again from zero. Files that are **Cached** are treated like this:
+Every **Save and apply** restarts all connections, and files being downloaded at
+that moment start again from zero. Files that are **Cached** are treated like this:
 
 | Change | Buffered files |
 |---|---|
@@ -231,7 +232,7 @@ starting. The log names the share and the allowed values.
 
 ## Restarts and lost data
 
-- **Restart or crash:** Cached files are still there, the current download starts again. At every start
+- **Restart or crash:** Cached files are still there, downloads in progress start again. At every start
   stbuffer checks that all Cached files are in the spool with their full size. One that isn't, such as after
   a power failure, is downloaded again if the source still has it.
 - **`state.db` is lost:** the spool is emptied, because the buffer no longer knows
@@ -247,7 +248,7 @@ and Cached are both 0.
 
 **The spool directory** belongs to stbuffer alone. It only uses a directory that was
 empty or missing at first, and marks it with a file `.stbuffer-spool` that names the
-share. Files in it have meaningless names; `.partial` holds the current download.
+share. Files in it have meaningless names; `.partial` holds the downloads in progress.
 Don't change anything in there, except in `stuck`.
 
 ## Not supported
@@ -290,3 +291,8 @@ Don't change anything in there, except in `stuck`.
   program is killed in between, the peer sends that part again.
 - **Each peer has its own sender** for index messages, so that a sink behind a slow
   uplink doesn't delay anything else.
+- **Many requests in flight.** A phone often answers in bursts: seconds of silence,
+  then everything it was asked for at Wi-Fi speed, and the first answer for each file
+  can take seconds. So a share keeps up to 32 MiB of block requests open at the
+  source, spread over up to 16 files, and the waits overlap. On a Raspberry Pi 2 with
+  100 Mbit/s this took photos from about 0.5 to 4–6 MiB/s.
