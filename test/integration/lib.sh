@@ -7,8 +7,11 @@ ST=${ST:-syncthing}; SB=${SB:-./bin/stbuffer}; KEY=smoke-key; CAM=DCIM/Camera
 LAB=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null || true; wait 2>/dev/null || true; echo "lab: $LAB"' EXIT  # wait: frees the ports for the next run
 SINKS=${SINKS:-A}
-port()  { case $1 in C) echo 18381;; B) echo 18390;; A) echo 18383;; D) echo 18384;; esac; }
-sport() { case $1 in C) echo 23001;; B) echo 23002;; A) echo 23003;; D) echo 23004;; esac; }
+# stbuffer's own waits (grace periods, retries, re-checks) take a quarter as long.
+export STBUFFER_TIME_SCALE=${STBUFFER_TIME_SCALE:-0.25}
+# PORTS=n moves every port by 10*n, so that several suites can run at once.
+port()  { local p; case $1 in C) p=18381;; B) p=18390;; A) p=18383;; D) p=18384;; esac; echo $((p + 10 * ${PORTS:-0})); }
+sport() { local p; case $1 in C) p=23001;; B) p=23002;; A) p=23003;; D) p=23004;; esac; echo $((p + 10 * ${PORTS:-0})); }
 id()    { cat "$LAB/$1.id"; }
 api()   { curl -s -H "X-API-Key: $KEY" "http://127.0.0.1:$(port "$1")$2"; }
 apiw()  { curl -sf -X "$2" -H "X-API-Key: $KEY" -H 'Content-Type: application/json' "http://127.0.0.1:$(port "$1")$3" -d "$4" >/dev/null; }
@@ -68,6 +71,7 @@ on_sink()      { cmp -s "$LAB/C-data/$CAM/$2" "$LAB/$1-data/$CAM/$2"; }  # on_si
 on_archive()   { on_sink A "$1"; }
 bstat()        { curl -s "http://127.0.0.1:$(port B)/rest/status" | jq -r ".folders[0].$1"; }
 spool_empty()  { [ -z "$(ls "$LAB/spool")" ] && [ -z "$(ls "$LAB/spool/.partial" 2>/dev/null)" ]; }
+knows_deleted() { [ "$(api "$1" "/rest/db/file?folder=cam&file=$CAM/$2" | jq .global.deleted 2>/dev/null)" = true ]; }  # knows_deleted NODE FILE
 archive_deletes() { api A "/rest/events?since=0&timeout=1&events=ItemFinished" | jq '[.[]|select(.data.action=="delete")]|length'; }
 
 # --- checks: keep going after a failure, report at the end ---

@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Usage: ./build.sh [build|linux ARCH|test|smoke|direct|multisink|large|stuck|mirror|robust|release|clean]
+# Usage: ./build.sh [build|linux ARCH|test|smoke|direct|multisink|large|stuck|mirror|robust|all|release|clean]
 #   build  for this machine -> bin/stbuffer
 #   linux  cross-compile for a Linux machine -> bin/stbuffer-linux-ARCH
 #          ARCH: amd64, arm64, armv7 (such as a Raspberry Pi 2), armv6
 #   test   go vet + go test
 #   smoke  end-to-end test against stock Syncthing (needs syncthing + jq in PATH)
-#   direct same, with the source and the sink also linked directly (about 4 min)
-#   multisink same, with two sinks (about 5 min; CONFIRM=1 to test that setting)
+#   direct same, with the source and the sink also linked directly (about 2 min)
+#   multisink same, with two sinks (about 2.5 min; CONFIRM=1 to test that setting)
 #   large  same, joining a folder of 20000 files the sink already has (about 3 min)
-#   stuck  same, files deleted on the source before they are delivered (about 4 min)
-#   mirror same, a sink that follows the source's deletes (about 2 min)
-#   robust same, unreadable and lost files, full indexes (about 5 min)
+#   stuck  same, files deleted on the source before they are delivered (about 2.5 min)
+#   mirror same, a sink that follows the source's deletes (about 1.5 min)
+#   robust same, unreadable and lost files, full indexes (about 2 min)
+#   all    the six above (not large) side by side, each on its own ports (about 2.5 min)
 #   release archives for Linux and macOS of the tagged commit -> bin/release
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -33,6 +34,7 @@ case "${1:-build}" in
   stuck) bash build.sh build && bash test/integration/stuck.sh ;;
   mirror) bash build.sh build && bash test/integration/mirror.sh ;;
   robust) bash build.sh build && bash test/integration/robust.sh ;;
+  all) bash build.sh build && bash test/integration/all.sh ;;
   release)
     tag=$(git describe --exact-match)
     [ -z "$(git status --porcelain)" ] || { echo "there are uncommitted changes"; exit 1; }

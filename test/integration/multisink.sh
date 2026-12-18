@@ -72,7 +72,7 @@ echo "5. the fast sink finishes while the slow one is still reading from the buf
 cut C D; join A B; join A D; wait_for 'linked A B && linked A D && linked D B'
 soon "sinks are level first" 'on_sink A race.mp4 && on_sink A held.jpg && on_sink A direct.jpg'
 set_dev D B '{"maxRecvKbps":500}'; sleep 2
-add both.mp4 30000000; scan
+add both.mp4 10000000; scan
 soon "A has the file" 'on_sink A both.mp4'
 soon "buffer drops it" idle 15
 soon "D still ends up with a complete copy" 'on_sink D both.mp4'

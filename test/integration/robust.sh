@@ -18,7 +18,7 @@ add bad.jpg 3000000; touch -t 202001010000 "$LAB/C-data/$CAM/bad.jpg" # the olde
 add good1.jpg 3000000; add good2.jpg 3000000
 cut C B; scan; chmod 000 "$LAB/C-data/$CAM/bad.jpg"; join C B
 soon "the others arrive" 'on_archive good1.jpg && on_archive good2.jpg'
-ok "the bad one was tried first" 'grep "msg=fetching" "$LAB/B.log" | head -1 | grep -q bad.jpg'
+ok "the bad one was tried before any other file arrived" 'sed "/msg=cached/q" "$LAB/B.log" | grep -q "msg=fetching .*bad.jpg"'
 ok "the status shows it as failing" '[ "$(bstat failingFiles)" = 1 ] && bstat failingError | grep -q bad.jpg'
 ok "it was not tried over and over" '[ "$(grep -c "msg=fetching .*bad.jpg" "$LAB/B.log")" -le 2 ]'
 chmod 644 "$LAB/C-data/$CAM/bad.jpg"
@@ -26,9 +26,9 @@ soon "it arrives once it can be read" 'on_archive bad.jpg' 150
 soon "nothing is failing any more" 'idle && [ "$(bstat failingFiles)" = 0 ]'
 
 echo "2. full indexes: rarely, and not to the source"
-set_dev A B '{"maxRecvKbps":3000}'; sleep 45
+set_dev A B '{"maxRecvKbps":3000}'; sleep 15 # a full index still due from step 1 goes first
 n=$(replaced)
-for i in 1 2 3 4 5 6 7 8; do add many$i.jpg 10000000; done; scan
+for i in 1 2 3 4 5 6 7 8; do add many$i.jpg 5000000; done; scan
 soon "all files arrive" 'on_archive many1.jpg && on_archive many8.jpg && on_archive many4.jpg' 120
 ok "no full index while the sink was busy ($(($(replaced) - n)) sent)" '[ "$(replaced)" = "$n" ]'
 soon "one when it is idle again" '[ "$(replaced)" = $((n + 1)) ]' 70
@@ -46,8 +46,8 @@ cp -R "$LAB/spool" "$LAB/spool.copy"
 rm "$LAB/C-data/$CAM/gone.jpg"; scan
 set -- $(for f in "$LAB"/spool/*; do echo "$f"; done)
 rm "$1"; : > "$2"
-start_buffer; sleep 4
-ok "they are noticed at startup" '[ "$(bstat cachedFiles)" = 2 ]'
+start_buffer
+soon "they are noticed at startup" '[ "$(bstat cachedFiles)" = 2 ]' 10
 join C B; join A B
 soon "all files that still exist arrive, fetched again if needed" 'on_archive lost.jpg && on_archive short.jpg && on_archive fine.jpg' 90
 

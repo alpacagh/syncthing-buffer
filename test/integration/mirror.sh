@@ -4,7 +4,7 @@
 # Needs: syncthing (v2.x), jq, curl; run from the repo root after `bash build.sh`.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
-export STBUFFER_STUCK_AFTER=20s # instead of 10 minutes
+export STBUFFER_STUCK_AFTER=8s # instead of 10 minutes
 sink_has() { [ -e "$LAB/A-data/$CAM/$1" ]; }
 del()      { rm "$LAB/C-data/$CAM/$1"; scan; }
 announced() { api A "/rest/db/file?folder=cam&file=$CAM/$1" | jq "[.availability[]?|select(.id==\"$(id B)\")]|length"; }
@@ -32,8 +32,8 @@ echo "2. direct link: deleted while still in the buffer"
 cut C A; cut A B
 add early.jpg 10000000; scan
 soon "buffer holds it" 'cached early.jpg'
-del early.jpg; sleep 3
-join C A; wait_for 'linked C A'; sleep 5
+del early.jpg; wait_for "knows_deleted C early.jpg"
+join C A; wait_for "knows_deleted A early.jpg"
 join A B
 soon "buffer drops it" idle 90
 ok "sink does not get it back" '! sink_has early.jpg'

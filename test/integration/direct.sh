@@ -82,7 +82,7 @@ soon "and is confirmed and evicted" idle
 
 echo "7. phone leaves while the buffer still holds files"
 set_dev A B '{"maxRecvKbps":1500}'; sleep 2
-add left1.mp4 20000000; add left2.mp4 20000000; scan
+add left1.mp4 10000000; add left2.mp4 10000000; scan
 soon "buffer holds both files" '[ "$(bstat cachedFiles)" = 2 ]'
 cut C B
 ok "archive does not have them yet" '! on_archive left1.mp4 || ! on_archive left2.mp4'

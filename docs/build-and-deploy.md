@@ -182,17 +182,22 @@ spool from the same moment, taken while stbuffer is stopped.
 ```sh
 bash build.sh test         # vet and unit tests
 bash build.sh smoke        # end to end: source, buffer and sink on this machine
-bash build.sh direct       # the source and the sink are also linked directly, about 4 min
-bash build.sh multisink    # two sinks, about 5 min; CONFIRM=1 tests that setting
+bash build.sh direct       # the source and the sink are also linked directly, about 2 min
+bash build.sh multisink    # two sinks, about 2.5 min; CONFIRM=1 tests that setting
 bash build.sh large        # joins a folder of 20,000 files, about 3 min
-bash build.sh stuck        # files deleted on the source too early, about 4 min
-bash build.sh mirror       # a sink that follows the source's deletes, about 2 min
-bash build.sh robust       # unreadable and lost files, full indexes, about 5 min
+bash build.sh stuck        # files deleted on the source too early, about 2.5 min
+bash build.sh mirror       # a sink that follows the source's deletes, about 1.5 min
+bash build.sh robust       # unreadable and lost files, full indexes, about 2 min
+bash build.sh all          # the six above but large, side by side, about 2.5 min
 ```
 
 All but the first run real Syncthing nodes and need `syncthing` v2, `jq` and `curl`
 (`brew install syncthing jq`). They use their own directories and the ports
-18381–18390 and 23001–23004, never your own Syncthing. What they check is listed in
+18381–18390 and 23001–23004, never your own Syncthing; `PORTS=n` moves them all by
+10·n, and `all` gives each suite its own n. The tests shorten stbuffer's own waits
+(grace periods, retries, re-checks) to a quarter with `STBUFFER_TIME_SCALE=0.25`;
+set it to 1 to run them with the real ones. `all` prints how long each suite took
+and keeps their output, each line marked with the second it came. What they check is listed in
 [Syncthing experiments](syncthing-experiments.md#tests-of-stbuffer-itself).
 
 A benchmark with the indexes of 50,000 photos:

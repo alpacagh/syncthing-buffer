@@ -96,7 +96,7 @@ func (e *Engine) reconnect(pc *peerConn, now time.Time) {
 		return
 	}
 	for id, at := range pc.activeAt {
-		if pc.sending[id] > 0 || now.Sub(at) < min(time.Minute, stuckAfter) {
+		if pc.sending[id] > 0 || now.Sub(at) < min(scaled(time.Minute), stuckAfter) {
 			pc.mu.Unlock()
 			return
 		}
@@ -351,7 +351,7 @@ func (f *folder) keptStuck() keptCount {
 	f.mu.Lock()
 	k := f.kept
 	f.mu.Unlock()
-	if time.Since(k.at) < 30*time.Second {
+	if time.Since(k.at) < scaled(30*time.Second) {
 		return k
 	}
 	k = keptCount{at: time.Now()}

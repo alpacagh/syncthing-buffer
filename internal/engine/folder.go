@@ -30,15 +30,20 @@ const (
 	// When to replace our index at a sink after evictions. The sink already has
 	// those files, so an entry too many does no harm, while on a slow uplink a
 	// large index takes time away from file data.
-	replaceIdle    = 20 * time.Second // the sink has been quiet for this long
 	replaceAfter   = 10 * time.Minute // since the last full index
 	replaceEntries = 1000             // evicted entries that the sink still sees
+)
+
+var (
+	replaceIdle = scaled(20 * time.Second) // the sink has been quiet for this long
 
 	// Before fetching, give the sinks a chance to say what they already
 	// have (files can reach them directly from the source). A sink that
 	// stays offline must not block the source, so the waits are bounded.
-	sinkConnectGrace = 30 * time.Second // after the source connects; longer than the dial backoff
-	sinkIndexGrace   = 2 * time.Minute  // after the sink connects, while its index arrives
+	sinkConnectGrace = scaled(30 * time.Second) // after the source connects; longer than the dial backoff
+	sinkIndexGrace   = scaled(2 * time.Minute)  // after the sink connects, while its index arrives
+
+	recheckEvery = scaled(30 * time.Second) // look again even if nothing happened
 )
 
 type folder struct {
@@ -162,7 +167,7 @@ func (f *folder) run(ctx context.Context) {
 		return
 	}
 	f.kickNow()
-	ticker := time.NewTicker(30 * time.Second)
+	ticker := time.NewTicker(recheckEvery)
 	defer ticker.Stop()
 	for {
 		select {

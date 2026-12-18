@@ -15,10 +15,9 @@ import (
 
 // --- files that cannot be fetched ---
 
-const (
-	fetchRetryMin = 30 * time.Second
-	fetchRetryMax = time.Hour
-)
+var fetchRetryMin = scaled(30 * time.Second)
+
+const fetchRetryMax = time.Hour
 
 // failure is a file whose download failed. Until next, other files go first.
 type failure struct {

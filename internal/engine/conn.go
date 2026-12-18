@@ -104,7 +104,7 @@ func (e *Engine) listen(ctx context.Context, addr string) {
 
 func (e *Engine) dialLoop(ctx context.Context) {
 	backoff := map[protocol.DeviceID]time.Time{}
-	tick := time.NewTicker(5 * time.Second)
+	tick := time.NewTicker(scaled(5 * time.Second))
 	defer tick.Stop()
 	for {
 		cfg := e.currentConfig()
@@ -133,7 +133,7 @@ func (e *Engine) dialLoop(ctx context.Context) {
 				}
 			}
 			if !e.isConnected(id) {
-				backoff[id] = time.Now().Add(20 * time.Second)
+				backoff[id] = time.Now().Add(scaled(20 * time.Second))
 			}
 		}
 		select {
