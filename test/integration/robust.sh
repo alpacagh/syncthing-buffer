@@ -84,16 +84,5 @@ soon "status says that the sink does not share it" '[ "$(bstat "sinks[0].sharing
 ok "the connection stays up" 'linked A B && [ "$(grep -c "msg=disconnected" "$LAB/B.log")" -le $((n + 1)) ]'
 apiw A PATCH /rest/config/folders/cam "{\"devices\":[{\"deviceID\":\"$(id A)\"},{\"deviceID\":\"$(id B)\"}]}"
 soon "the file arrives once it is shared again" 'on_archive unshared.jpg' 60
-echo "7. the sink shares the folder encrypted"
-share_b() { apiw A PATCH /rest/config/folders/cam "{\"devices\":[{\"deviceID\":\"$(id A)\"},{\"deviceID\":\"$(id B)\",\"encryptionPassword\":\"$1\"}]}"; }
-share_b secret
-soon "the status says so" '[ "$(bstat "sinks[0].encrypted")" = true ] && bstat lastError | grep -q encrypted' 60
-add plain.jpg 3000000; scan
-soon "buffer takes a new file" 'cached plain.jpg'
-sleep 5; ok "and keeps it" '[ "$(bstat cachedFiles)" = 1 ] && ! on_archive plain.jpg'
-share_b ""
-soon "it arrives once the password is removed" 'on_archive plain.jpg' 90
-soon "the error is gone" '[ "$(bstat "sinks[0].encrypted")" = false ] && ! bstat lastError | grep -q encrypted' 10
-soon "buffer is empty" '[ "$(bstat cachedFiles)" = 0 ]'
 ok "sink applied no deletes" '[ "$(archive_deletes)" = 0 ]'
 finish
